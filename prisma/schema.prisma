@@ -1,0 +1,179 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  JURU_BAYAR
+  PERSONEL
+}
+
+enum KategoriPotongan {
+  GAJI
+  TUNKIN
+}
+
+enum StatusPeriode {
+  DRAFT
+  AKTIF
+  TERKUNCI
+}
+
+// 1. Akun Pengguna
+model User {
+  id         String    @id @default(uuid())
+  username   String    @unique // Disarankan menggunakan NRP untuk Personel
+  password   String
+  role       Role      @default(PERSONEL)
+  isActive   Boolean   @default(true)
+  personelId String?   @unique
+  personel   Personel? @relation(fields: [personelId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@map("users")
+}
+
+// 2. Master Personel
+model Personel {
+  id         String   @id @default(uuid())
+  nrp        String   @unique
+  nama       String
+  pangkat    String
+  korp       String?
+  jabatan    String?
+  noRekening String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user             User?
+  penggajianGaji   PenggajianGaji[]
+  penggajianTunkin PenggajianTunkin[]
+
+  @@map("personel")
+}
+
+// 3. Periode Penggajian
+model PeriodePenggajian {
+  id         String        @id @default(uuid())
+  bulan      Int // 1 - 12
+  tahun      Int // e.g. 2026
+  status     StatusPeriode @default(AKTIF)
+  keterangan String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  penggajianGaji   PenggajianGaji[]
+  penggajianTunkin PenggajianTunkin[]
+
+  @@unique([bulan, tahun])
+  @@map("periode_penggajian")
+}
+
+// 4. Master Data Potongan (Dinamis)
+model MasterPotongan {
+  id        String           @id @default(uuid())
+  nama      String // Contoh: "Koperasi", "Bank BRI", "TWP"
+  kode      String           @unique // Contoh: "KOP", "BRI", "TWP"
+  kategori  KategoriPotongan // GAJI atau TUNKIN
+  deskripsi String?
+  urutan    Int              @default(0)
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  detailPotonganGaji   DetailPotonganGaji[]
+  detailPotonganTunkin DetailPotonganTunkin[]
+
+  @@map("master_potongan")
+}
+
+// 5. Transaksi Gaji
+model PenggajianGaji {
+  id            String            @id @default(uuid())
+  periodeId     String
+  personelId    String
+  gajiKotor     Decimal           @default(0) @db.Decimal(15, 2)
+  totalPotongan Decimal           @default(0) @db.Decimal(15, 2)
+  gajiBersih    Decimal           @default(0) @db.Decimal(15, 2)
+  catatan       String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  periode PeriodePenggajian    @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  personel Personel            @relation(fields: [personelId], references: [id], onDelete: Restrict)
+  potongan DetailPotonganGaji[]
+
+  @@unique([periodeId, personelId])
+  @@map("penggajian_gaji")
+}
+
+model DetailPotonganGaji {
+  id               String  @id @default(uuid())
+  penggajianGajiId String
+  masterPotonganId String
+  nominal          Decimal @default(0) @db.Decimal(15, 2)
+
+  penggajianGaji PenggajianGaji @relation(fields: [penggajianGajiId], references: [id], onDelete: Cascade)
+  masterPotongan MasterPotongan @relation(fields: [masterPotonganId], references: [id], onDelete: Restrict)
+
+  @@unique([penggajianGajiId, masterPotonganId])
+  @@map("detail_potongan_gaji")
+}
+
+// 6. Transaksi Tunkin
+model PenggajianTunkin {
+  id            String            @id @default(uuid())
+  periodeId     String
+  personelId    String
+  tunkinKotor   Decimal           @default(0) @db.Decimal(15, 2)
+  totalPotongan Decimal           @default(0) @db.Decimal(15, 2)
+  tunkinBersih  Decimal           @default(0) @db.Decimal(15, 2)
+  catatan       String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  periode PeriodePenggajian      @relation(fields: [periodeId], references: [id], onDelete: Cascade)
+  personel Personel              @relation(fields: [personelId], references: [id], onDelete: Restrict)
+  potongan DetailPotonganTunkin[]
+
+  @@unique([periodeId, personelId])
+  @@map("penggajian_tunkin")
+}
+
+model DetailPotonganTunkin {
+  id                 String  @id @default(uuid())
+  penggajianTunkinId String
+  masterPotonganId   String
+  nominal            Decimal @default(0) @db.Decimal(15, 2)
+
+  penggajianTunkin PenggajianTunkin @relation(fields: [penggajianTunkinId], references: [id], onDelete: Cascade)
+  masterPotongan   MasterPotongan   @relation(fields: [masterPotonganId], references: [id], onDelete: Restrict)
+
+  @@unique([penggajianTunkinId, masterPotonganId])
+  @@map("detail_potongan_tunkin")
+}
+
+// 7. Pengaturan Instansi & Kop Surat
+model InstansiSetting {
+  id               String   @id @default("default")
+  namaSatuan       String   @default("SATUAN KERJA CONTOH")
+  namaInstansi     String   @default("MARKAS BESAR / DINAS")
+  alamat           String?  @default("Jl. Protokol No. 1")
+  telepon          String?
+  logoUrl          String?
+  kotaTtd          String   @default("Jakarta")
+  namaBendahara    String   @default("NAMA BENDAHARA, S.E.")
+  pangkatBendahara String   @default("KAPTEN")
+  nrpBendahara     String   @default("123456789")
+  jabatanBendahara String   @default("Pekas / Juru Bayar")
+  updatedAt        DateTime @updatedAt
+
+  @@map("instansi_setting")
+}
