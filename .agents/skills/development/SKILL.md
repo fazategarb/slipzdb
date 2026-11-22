@@ -127,18 +127,21 @@ src/
 | `/api/personel/:id` | PATCH, DELETE | `ADMIN`, `JURU_BAYAR` | Edit & nonaktifkan personel |
 | `/api/periode` | GET, POST, PATCH | `ADMIN`, `JURU_BAYAR` | Kelola periode bulanan & kunci periode |
 | `/api/master-potongan` | GET, POST, PATCH, DELETE | `ADMIN`, `JURU_BAYAR` | Kelola master jenis potongan Gaji & Tunkin |
-| `/api/penggajian-gaji/template` | GET | `ADMIN`, `JURU_BAYAR` | Download template Excel dinamis Potongan Gaji |
+| `/api/penggajian-gaji/template` | GET | `ADMIN`, `JURU_BAYAR` | Download template Excel dinamis Potongan Gaji (opsional `?periodeId=...` untuk prefill data eksisting) |
 | `/api/penggajian-gaji/preview` | POST | `ADMIN`, `JURU_BAYAR` | Upload & validasi baris Excel sebelum disimpan |
 | `/api/penggajian-gaji/import` | POST | `ADMIN`, `JURU_BAYAR` | Batch upsert data gaji hasil validasi |
 | `/api/penggajian-gaji/manual` | POST | `ADMIN`, `JURU_BAYAR` | Input manual perorangan |
-| `/api/penggajian-tunkin/template` | GET | `ADMIN`, `JURU_BAYAR` | Download template Excel dinamis Potongan Tunkin |
+| `/api/penggajian-tunkin/template` | GET | `ADMIN`, `JURU_BAYAR` | Download template Excel dinamis Potongan Tunkin (opsional `?periodeId=...` untuk prefill data eksisting) |
 | `/api/penggajian-tunkin/preview` | POST | `ADMIN`, `JURU_BAYAR` | Upload & validasi baris Excel Tunkin |
 | `/api/penggajian-tunkin/import` | POST | `ADMIN`, `JURU_BAYAR` | Batch upsert data tunkin hasil validasi |
 | `/api/penggajian-tunkin/manual` | POST | `ADMIN`, `JURU_BAYAR` | Input manual perorangan |
 | `/api/laporan/slip-gaji` | GET | All Authenticated | Cetak Slip Gaji (Satuan/Massal; Personel hanya slip miliknya) |
 | `/api/laporan/slip-tunkin` | GET | All Authenticated | Cetak Slip Tunkin (Satuan/Massal; Personel hanya slip miliknya) |
+| `/api/laporan/slip-gabungan` | GET | All Authenticated | Cetak Slip Gabungan 1 Lembar (Gaji + Tunkin) |
 | `/api/laporan/rekap-potongan` | GET | `ADMIN`, `JURU_BAYAR` | Laporan rekap per jenis potongan |
-| `/api/laporan/rekap-potongan/export-excel` | GET | `ADMIN`, `JURU_BAYAR` | Ekspor rekapitulasi ke file Excel |
+| `/api/laporan/rekap-potongan/export-excel` | GET | `ADMIN`, `JURU_BAYAR` | Ekspor rekapitulasi potongan ke file Excel |
+| `/api/laporan/rekap-gabungan` | GET | `ADMIN`, `JURU_BAYAR` | Rekapitulasi penggajian gabungan (Gaji + Tunkin) se-Satker |
+| `/api/laporan/rekap-gabungan/export-excel` | GET | `ADMIN`, `JURU_BAYAR` | Ekspor rekapitulasi penggajian gabungan ke file Excel |
 | `/api/instansi-setting` | GET, PATCH | `ADMIN` (PATCH) | Konfigurasi Kop Surat, logo, dan tanda tangan |
 
 ---
