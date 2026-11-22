@@ -296,4 +296,350 @@ export class LaporanService {
     await workbook.xlsx.write(res);
     res.end();
   }
+
+  async getSlipGabungan(periodeId: string, personelId?: string) {
+    const [setting, periode] = await Promise.all([
+      this.prisma.instansiSetting.findUnique({ where: { id: 'default' } }),
+      this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
+    ]);
+
+    if (!periode) {
+      throw new NotFoundException('Periode penggajian tidak ditemukan');
+    }
+
+    const where: any = { periodeId };
+    if (personelId) {
+      where.personelId = personelId;
+    }
+
+    const [gajiList, tunkinList, personels] = await Promise.all([
+      this.prisma.penggajianGaji.findMany({
+        where,
+        include: {
+          personel: true,
+          potongan: {
+            include: { masterPotongan: true },
+            orderBy: { masterPotongan: { urutan: 'asc' } },
+          },
+        },
+      }),
+      this.prisma.penggajianTunkin.findMany({
+        where,
+        include: {
+          personel: true,
+          potongan: {
+            include: { masterPotongan: true },
+            orderBy: { masterPotongan: { urutan: 'asc' } },
+          },
+        },
+      }),
+      personelId
+        ? this.prisma.personel.findMany({ where: { id: personelId } })
+        : this.prisma.personel.findMany({
+            where: { isActive: true },
+            orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
+          }),
+    ]);
+
+    const gajiMap = new Map<string, (typeof gajiList)[0]>();
+    gajiList.forEach((g) => gajiMap.set(g.personelId, g));
+
+    const tunkinMap = new Map<string, (typeof tunkinList)[0]>();
+    tunkinList.forEach((t) => tunkinMap.set(t.personelId, t));
+
+    const combinedSlips = personels
+      .map((p) => {
+        const g = gajiMap.get(p.id);
+        const t = tunkinMap.get(p.id);
+
+        if (!g && !t && !personelId) return null;
+
+        const gajiKotor = g ? Number(g.gajiKotor) : 0;
+        const totalPotonganGaji = g ? Number(g.totalPotongan) : 0;
+        const gajiBersih = g ? Number(g.gajiBersih) : 0;
+
+        const tunkinKotor = t ? Number(t.tunkinKotor) : 0;
+        const totalPotonganTunkin = t ? Number(t.totalPotongan) : 0;
+        const tunkinBersih = t ? Number(t.tunkinBersih) : 0;
+
+        const grandTotalKotor = gajiKotor + tunkinKotor;
+        const grandTotalPotongan = totalPotonganGaji + totalPotonganTunkin;
+        const grandTotalBersih = gajiBersih + tunkinBersih;
+
+        return {
+          id: `${p.id}_${periode.id}`,
+          periode: {
+            id: periode.id,
+            bulan: periode.bulan,
+            tahun: periode.tahun,
+          },
+          personel: {
+            id: p.id,
+            nrp: p.nrp,
+            nama: p.nama,
+            pangkat: p.pangkat,
+            korp: p.korp || '-',
+            jabatan: p.jabatan || '-',
+            noRekening: p.noRekening || '-',
+          },
+          gaji: {
+            gajiKotor,
+            potongan: g
+              ? g.potongan.map((pot) => ({
+                  id: pot.id,
+                  masterPotonganId: pot.masterPotonganId,
+                  nama: pot.masterPotongan.nama,
+                  kode: pot.masterPotongan.kode,
+                  nominal: Number(pot.nominal),
+                }))
+              : [],
+            totalPotongan: totalPotonganGaji,
+            gajiBersih,
+          },
+          tunkin: {
+            tunkinKotor,
+            potongan: t
+              ? t.potongan.map((pot) => ({
+                  id: pot.id,
+                  masterPotonganId: pot.masterPotonganId,
+                  nama: pot.masterPotongan.nama,
+                  kode: pot.masterPotongan.kode,
+                  nominal: Number(pot.nominal),
+                }))
+              : [],
+            totalPotongan: totalPotonganTunkin,
+            tunkinBersih,
+          },
+          grandTotalKotor,
+          grandTotalPotongan,
+          grandTotalBersih,
+          terbilang: this.terbilang(grandTotalBersih),
+          instansi: setting,
+        };
+      })
+      .filter((slip): slip is NonNullable<typeof slip> => slip !== null);
+
+    return combinedSlips;
+  }
+
+  async getRekapGabungan(periodeId: string) {
+    const [setting, periode, allPersonels, gajiList, tunkinList] = await Promise.all([
+      this.prisma.instansiSetting.findUnique({ where: { id: 'default' } }),
+      this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
+      this.prisma.personel.findMany({
+        where: { isActive: true },
+        orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
+      }),
+      this.prisma.penggajianGaji.findMany({ where: { periodeId } }),
+      this.prisma.penggajianTunkin.findMany({ where: { periodeId } }),
+    ]);
+
+    if (!periode) throw new NotFoundException('Periode tidak ditemukan');
+
+    const gajiMap = new Map<string, (typeof gajiList)[0]>();
+    gajiList.forEach((g) => gajiMap.set(g.personelId, g));
+
+    const tunkinMap = new Map<string, (typeof tunkinList)[0]>();
+    tunkinList.forEach((t) => tunkinMap.set(t.personelId, t));
+
+    const rows = allPersonels
+      .map((p) => {
+        const g = gajiMap.get(p.id);
+        const t = tunkinMap.get(p.id);
+
+        if (!g && !t) return null;
+
+        const gajiKotor = g ? Number(g.gajiKotor) : 0;
+        const potonganGaji = g ? Number(g.totalPotongan) : 0;
+        const gajiBersih = g ? Number(g.gajiBersih) : 0;
+
+        const tunkinKotor = t ? Number(t.tunkinKotor) : 0;
+        const potonganTunkin = t ? Number(t.totalPotongan) : 0;
+        const tunkinBersih = t ? Number(t.tunkinBersih) : 0;
+
+        const totalBersih = gajiBersih + tunkinBersih;
+
+        return {
+          personelId: p.id,
+          nrp: p.nrp,
+          nama: p.nama,
+          pangkat: p.pangkat,
+          korp: p.korp || '-',
+          jabatan: p.jabatan || '-',
+          noRekening: p.noRekening || '-',
+          gajiKotor,
+          potonganGaji,
+          gajiBersih,
+          tunkinKotor,
+          potonganTunkin,
+          tunkinBersih,
+          totalBersih,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null);
+
+    const summary = rows.reduce(
+      (acc, curr) => {
+        acc.totalGajiKotor += curr.gajiKotor;
+        acc.totalPotonganGaji += curr.potonganGaji;
+        acc.totalGajiBersih += curr.gajiBersih;
+        acc.totalTunkinKotor += curr.tunkinKotor;
+        acc.totalPotonganTunkin += curr.potonganTunkin;
+        acc.totalTunkinBersih += curr.tunkinBersih;
+        acc.grandTotalBersih += curr.totalBersih;
+        return acc;
+      },
+      {
+        totalPersonel: rows.length,
+        totalGajiKotor: 0,
+        totalPotonganGaji: 0,
+        totalGajiBersih: 0,
+        totalTunkinKotor: 0,
+        totalPotonganTunkin: 0,
+        totalTunkinBersih: 0,
+        grandTotalBersih: 0,
+        terbilangGrandTotal: '',
+      },
+    );
+
+    summary.terbilangGrandTotal = this.terbilang(summary.grandTotalBersih);
+
+    return {
+      instansi: setting,
+      periode,
+      rows,
+      summary,
+    };
+  }
+
+  async exportRekapGabunganExcel(periodeId: string, res: Response) {
+    const data = await this.getRekapGabungan(periodeId);
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Rekap Penggajian Gabungan');
+
+    // Header Instansi
+    worksheet.addRow([data.instansi?.namaSatuan?.toUpperCase() || 'SATUAN KERJA KEDINASAN']);
+    worksheet.addRow(['DAFTAR REKAPITULASI PENGGAJIAN GABUNGAN (GAJI DAN TUNJANGAN KINERJA)']);
+    worksheet.addRow([`PERIODE: BULAN ${data.periode.bulan} TAHUN ${data.periode.tahun}`]);
+    worksheet.addRow([]);
+
+    // Multi-level Header
+    const row5 = worksheet.addRow([
+      'No',
+      'NRP/NIP',
+      'Nama Personel',
+      'Pangkat',
+      'No. Rekening',
+      'GAJI INDUK',
+      '',
+      '',
+      'TUNJANGAN KINERJA',
+      '',
+      '',
+      'TOTAL BERSIH (Rp)',
+    ]);
+
+    const row6 = worksheet.addRow([
+      '',
+      '',
+      '',
+      '',
+      '',
+      'Gaji Kotor',
+      'Potongan',
+      'Gaji Bersih',
+      'Tunkin Kotor',
+      'Potongan',
+      'Tunkin Bersih',
+      '',
+    ]);
+
+    worksheet.mergeCells('A5:A6');
+    worksheet.mergeCells('B5:B6');
+    worksheet.mergeCells('C5:C6');
+    worksheet.mergeCells('D5:D6');
+    worksheet.mergeCells('E5:E6');
+    worksheet.mergeCells('F5:H5');
+    worksheet.mergeCells('I5:K5');
+    worksheet.mergeCells('L5:L6');
+
+    [row5, row6].forEach((row) => {
+      row.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      row.alignment = { vertical: 'middle', horizontal: 'center' };
+      row.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FF1E293B' },
+      };
+    });
+
+    data.rows.forEach((r, idx) => {
+      worksheet.addRow([
+        idx + 1,
+        r.nrp,
+        r.nama,
+        r.pangkat,
+        r.noRekening,
+        r.gajiKotor,
+        r.potonganGaji,
+        r.gajiBersih,
+        r.tunkinKotor,
+        r.potonganTunkin,
+        r.tunkinBersih,
+        r.totalBersih,
+      ]);
+    });
+
+    // Total Row
+    const totalRow = worksheet.addRow([
+      'TOTAL KESELURUHAN',
+      '',
+      '',
+      '',
+      '',
+      data.summary.totalGajiKotor,
+      data.summary.totalPotonganGaji,
+      data.summary.totalGajiBersih,
+      data.summary.totalTunkinKotor,
+      data.summary.totalPotonganTunkin,
+      data.summary.totalTunkinBersih,
+      data.summary.grandTotalBersih,
+    ]);
+    totalRow.font = { bold: true };
+    worksheet.mergeCells(`A${totalRow.number}:E${totalRow.number}`);
+    totalRow.alignment = { vertical: 'middle' };
+
+    // Format angka
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber >= 7) {
+        for (let col = 6; col <= 12; col++) {
+          const cell = row.getCell(col);
+          if (typeof cell.value === 'number') {
+            cell.numFmt = '#,##0';
+          }
+        }
+      }
+    });
+
+    // Auto-fit kolom
+    worksheet.columns.forEach((column) => {
+      let maxLength = 10;
+      column.eachCell?.({ includeEmpty: true }, (cell) => {
+        const val = cell.value ? cell.value.toString() : '';
+        if (val.length > maxLength) maxLength = val.length;
+      });
+      column.width = Math.min(maxLength + 3, 30);
+    });
+
+    const filename = `rekap_penggajian_gabungan_${data.periode.bulan}_${data.periode.tahun}.xlsx`;
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+
+    await workbook.xlsx.write(res);
+    res.end();
+  }
 }

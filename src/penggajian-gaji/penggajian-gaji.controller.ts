@@ -33,8 +33,11 @@ export class PenggajianGajiController {
 
   @Roles(Role.ADMIN, Role.JURU_BAYAR)
   @Get('template')
-  async downloadTemplate(@Res() res: Response) {
-    return this.gajiService.generateTemplate(res);
+  async downloadTemplate(
+    @Query('periodeId') periodeId: string | undefined,
+    @Res() res: Response,
+  ) {
+    return this.gajiService.generateTemplate(res, periodeId);
   }
 
   @Roles(Role.ADMIN, Role.JURU_BAYAR)

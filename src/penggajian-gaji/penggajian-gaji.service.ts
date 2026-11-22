@@ -36,8 +36,8 @@ export class PenggajianGajiService {
     });
   }
 
-  async generateTemplate(res: Response) {
-    const [personels, masterPotongans] = await Promise.all([
+  async generateTemplate(res: Response, periodeId?: string) {
+    const [personels, masterPotongans, periode] = await Promise.all([
       this.prisma.personel.findMany({
         where: { isActive: true },
         orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
@@ -46,7 +46,34 @@ export class PenggajianGajiService {
         where: { kategori: KategoriPotongan.GAJI, isActive: true },
         orderBy: { urutan: 'asc' },
       }),
+      periodeId ? this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }) : null,
     ]);
+
+    const existingGajiList = periodeId
+      ? await this.prisma.penggajianGaji.findMany({
+          where: { periodeId },
+          include: { potongan: true },
+        })
+      : [];
+
+    // Petakan data eksisting jika ada
+    const existingMap = new Map<
+      string,
+      { gajiKotor: number; potonganMap: Map<string, number> }
+    >();
+
+    if (existingGajiList && existingGajiList.length > 0) {
+      existingGajiList.forEach((g) => {
+        const pMap = new Map<string, number>();
+        g.potongan.forEach((p) => {
+          pMap.set(p.masterPotonganId, Number(p.nominal));
+        });
+        existingMap.set(g.personelId, {
+          gajiKotor: Number(g.gajiKotor),
+          potonganMap: pMap,
+        });
+      });
+    }
 
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('Potongan Gaji');
@@ -68,8 +95,14 @@ export class PenggajianGajiService {
 
     // Isi Baris Personel
     personels.forEach((p) => {
-      const rowData = [p.nrp, p.nama, p.pangkat, 0];
-      masterPotongans.forEach(() => rowData.push(0));
+      const existing = existingMap.get(p.id);
+      const gajiKotorVal = existing ? existing.gajiKotor : 0;
+      const rowData: any[] = [p.nrp, p.nama, p.pangkat, gajiKotorVal];
+
+      masterPotongans.forEach((mp) => {
+        const nominal = existing ? existing.potonganMap.get(mp.id) || 0 : 0;
+        rowData.push(nominal);
+      });
       worksheet.addRow(rowData);
     });
 
@@ -83,14 +116,15 @@ export class PenggajianGajiService {
       column.width = maxLength + 3;
     });
 
+    const filename = periode
+      ? `template_potongan_gaji_periode_${periode.bulan}_${periode.tahun}.xlsx`
+      : 'template_potongan_gaji.xlsx';
+
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="template_potongan_gaji.xlsx"',
-    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     await workbook.xlsx.write(res);
     res.end();

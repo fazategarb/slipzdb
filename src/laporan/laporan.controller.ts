@@ -45,6 +45,22 @@ export class LaporanController {
     return this.laporanService.getSlipTunkin(periodeId, personelId);
   }
 
+  @Get('slip-gabungan')
+  async getSlipGabungan(
+    @Query('periodeId') periodeId: string,
+    @Query('personelId') personelId: string,
+    @CurrentUser() user: any,
+  ) {
+    if (user.role === Role.PERSONEL) {
+      if (!user.personelId) {
+        throw new ForbiddenException('Akun Anda belum terhubung dengan data Personel');
+      }
+      return this.laporanService.getSlipGabungan(periodeId, user.personelId);
+    }
+
+    return this.laporanService.getSlipGabungan(periodeId, personelId);
+  }
+
   @Roles(Role.ADMIN, Role.JURU_BAYAR)
   @Get('rekap-potongan')
   async getRekapPotongan(
@@ -62,5 +78,20 @@ export class LaporanController {
     @Res() res: Response,
   ) {
     return this.laporanService.exportRekapExcel(periodeId, masterPotonganId, res);
+  }
+
+  @Roles(Role.ADMIN, Role.JURU_BAYAR)
+  @Get('rekap-gabungan')
+  async getRekapGabungan(@Query('periodeId') periodeId: string) {
+    return this.laporanService.getRekapGabungan(periodeId);
+  }
+
+  @Roles(Role.ADMIN, Role.JURU_BAYAR)
+  @Get('rekap-gabungan/export-excel')
+  async exportRekapGabunganExcel(
+    @Query('periodeId') periodeId: string,
+    @Res() res: Response,
+  ) {
+    return this.laporanService.exportRekapGabunganExcel(periodeId, res);
   }
 }
