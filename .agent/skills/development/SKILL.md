@@ -119,8 +119,9 @@ src/
 
 | Endpoint | Method | Role | Keterangan |
 |---|---|---|---|
-| `/api/auth/login` | POST | Public | Login akun & generate JWT token |
+| `/api/auth/login` | POST | Public | Login akun & generate JWT token (`1d` / 24 jam) |
 | `/api/auth/me` | GET | All Authenticated | Ambil profil user saat ini |
+| `/api/auth/refresh` | POST | All Authenticated | Perpanjang sesi & terbitkan JWT baru (`1d`) saat user lanjutkan sesi |
 | `/api/users` | GET, POST | `ADMIN` | Kelola akun operator |
 | `/api/users/create-for-personel` | POST | `ADMIN`, `JURU_BAYAR` | Buat akun login mandiri untuk personel |
 | `/api/personel` | GET, POST | `ADMIN`, `JURU_BAYAR` | Pencarian, paginasi, dan tambah personel |

@@ -18,4 +18,10 @@ export class AuthController {
   async getMe(@CurrentUser('id') userId: string) {
     return this.authService.getMe(userId);
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('refresh')
+  async refresh(@CurrentUser('id') userId: string) {
+    return this.authService.refreshToken(userId);
+  }
 }

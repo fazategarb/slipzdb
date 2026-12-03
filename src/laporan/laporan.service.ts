@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { Response } from 'express';
 import * as ExcelJS from 'exceljs';
+import { comparePersonelByHierarchy } from '../common/constants/pangkat.constant';
 
 @Injectable()
 export class LaporanService {
@@ -58,8 +59,9 @@ export class LaporanService {
           orderBy: { masterPotongan: { urutan: 'asc' } },
         },
       },
-      orderBy: [{ personel: { pangkat: 'asc' } }, { personel: { nama: 'asc' } }],
     });
+
+    penggajianList.sort((a, b) => comparePersonelByHierarchy(a.personel, b.personel));
 
     const slips = penggajianList.map((item) => {
       const gajiBersihNum = Number(item.gajiBersih);
@@ -123,8 +125,9 @@ export class LaporanService {
           orderBy: { masterPotongan: { urutan: 'asc' } },
         },
       },
-      orderBy: [{ personel: { pangkat: 'asc' } }, { personel: { nama: 'asc' } }],
     });
+
+    penggajianList.sort((a, b) => comparePersonelByHierarchy(a.personel, b.personel));
 
     const slips = penggajianList.map((item) => {
       const tunkinBersihNum = Number(item.tunkinBersih);
@@ -192,11 +195,11 @@ export class LaporanService {
             include: { personel: true },
           },
         },
-        orderBy: [
-          { penggajianGaji: { personel: { pangkat: 'asc' } } },
-          { penggajianGaji: { personel: { nama: 'asc' } } },
-        ],
       });
+
+      details.sort((a, b) =>
+        comparePersonelByHierarchy(a.penggajianGaji.personel, b.penggajianGaji.personel),
+      );
 
       rows = details.map((d) => ({
         nrp: d.penggajianGaji.personel.nrp,
@@ -217,11 +220,11 @@ export class LaporanService {
             include: { personel: true },
           },
         },
-        orderBy: [
-          { penggajianTunkin: { personel: { pangkat: 'asc' } } },
-          { penggajianTunkin: { personel: { nama: 'asc' } } },
-        ],
       });
+
+      details.sort((a, b) =>
+        comparePersonelByHierarchy(a.penggajianTunkin.personel, b.penggajianTunkin.personel),
+      );
 
       rows = details.map((d) => ({
         nrp: d.penggajianTunkin.personel.nrp,
@@ -337,9 +340,10 @@ export class LaporanService {
         ? this.prisma.personel.findMany({ where: { id: personelId } })
         : this.prisma.personel.findMany({
             where: { isActive: true },
-            orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
           }),
     ]);
+
+    personels.sort(comparePersonelByHierarchy);
 
     const gajiMap = new Map<string, (typeof gajiList)[0]>();
     gajiList.forEach((g) => gajiMap.set(g.personelId, g));
@@ -428,11 +432,12 @@ export class LaporanService {
       this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
       this.prisma.personel.findMany({
         where: { isActive: true },
-        orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
       }),
       this.prisma.penggajianGaji.findMany({ where: { periodeId } }),
       this.prisma.penggajianTunkin.findMany({ where: { periodeId } }),
     ]);
+
+    allPersonels.sort(comparePersonelByHierarchy);
 
     if (!periode) throw new NotFoundException('Periode tidak ditemukan');
 

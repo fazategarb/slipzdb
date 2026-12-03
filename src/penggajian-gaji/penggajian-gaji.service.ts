@@ -4,6 +4,7 @@ import { CreateManualGajiDto, ImportGajiBatchDto } from './dto/gaji.dto';
 import { KategoriPotongan, Prisma } from '../generated/prisma/client';
 import * as ExcelJS from 'exceljs';
 import { Response } from 'express';
+import { comparePersonelByHierarchy } from '../common/constants/pangkat.constant';
 
 @Injectable()
 export class PenggajianGajiService {
@@ -22,7 +23,7 @@ export class PenggajianGajiService {
       };
     }
 
-    return this.prisma.penggajianGaji.findMany({
+    const records = await this.prisma.penggajianGaji.findMany({
       where,
       include: {
         personel: true,
@@ -32,15 +33,15 @@ export class PenggajianGajiService {
           },
         },
       },
-      orderBy: [{ personel: { pangkat: 'asc' } }, { personel: { nama: 'asc' } }],
     });
+
+    return records.sort((a, b) => comparePersonelByHierarchy(a.personel, b.personel));
   }
 
   async generateTemplate(res: Response, periodeId?: string) {
     const [personels, masterPotongans, periode] = await Promise.all([
       this.prisma.personel.findMany({
         where: { isActive: true },
-        orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
       }),
       this.prisma.masterPotongan.findMany({
         where: { kategori: KategoriPotongan.GAJI, isActive: true },
@@ -48,6 +49,8 @@ export class PenggajianGajiService {
       }),
       periodeId ? this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }) : null,
     ]);
+
+    personels.sort(comparePersonelByHierarchy);
 
     const existingGajiList = periodeId
       ? await this.prisma.penggajianGaji.findMany({

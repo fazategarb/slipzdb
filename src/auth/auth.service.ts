@@ -74,4 +74,38 @@ export class AuthService {
 
     return user;
   }
+
+  async refreshToken(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        personel: true,
+      },
+    });
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Sesi telah berakhir atau akun dinonaktifkan');
+    }
+
+    const payload = {
+      sub: user.id,
+      username: user.username,
+      role: user.role,
+      personelId: user.personelId,
+    };
+
+    const accessToken = this.jwtService.sign(payload);
+
+    return {
+      message: 'Sesi berhasil diperbarui',
+      accessToken,
+      user: {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        personelId: user.personelId,
+        personel: user.personel,
+      },
+    };
+  }
 }

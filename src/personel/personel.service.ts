@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreatePersonelDto } from './dto/create-personel.dto';
 import { UpdatePersonelDto } from './dto/update-personel.dto';
 import { QueryPersonelDto } from './dto/query-personel.dto';
+import { comparePersonelByHierarchy } from '../common/constants/pangkat.constant';
 
 @Injectable()
 export class PersonelService {
@@ -27,25 +28,24 @@ export class PersonelService {
       ];
     }
 
-    const [data, total] = await Promise.all([
-      this.prisma.personel.findMany({
-        where,
-        include: {
-          user: {
-            select: {
-              id: true,
-              username: true,
-              isActive: true,
-              role: true,
-            },
+    const allMatching = await this.prisma.personel.findMany({
+      where,
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            isActive: true,
+            role: true,
           },
         },
-        orderBy: [{ pangkat: 'asc' }, { nama: 'asc' }],
-        skip,
-        take: limit,
-      }),
-      this.prisma.personel.count({ where }),
-    ]);
+      },
+    });
+
+    allMatching.sort(comparePersonelByHierarchy);
+
+    const total = allMatching.length;
+    const data = allMatching.slice(skip, skip + limit);
 
     return {
       data,
