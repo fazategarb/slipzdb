@@ -125,7 +125,10 @@ src/
 | `/api/users` | GET, POST | `ADMIN` | Kelola akun operator |
 | `/api/users/create-for-personel` | POST | `ADMIN`, `JURU_BAYAR` | Buat akun login mandiri untuk personel (username kustom opsional) |
 | `/api/users/:id/username` | PATCH | `ADMIN`, `JURU_BAYAR` | Ubah username akun login personel |
-| `/api/personel` | GET, POST | `ADMIN`, `JURU_BAYAR` | Pencarian, paginasi, dan tambah personel |
+| `/api/personel` | GET, POST | `ADMIN`, `JURU_BAYAR` | Pencarian, paginasi, dan tambah personel (NRP 6-19 digit, NoRek opsional 8-20 digit) |
+| `/api/personel/template` | GET | `ADMIN`, `JURU_BAYAR` | Download template Excel Master Personel terisi data eksisting |
+| `/api/personel/preview` | POST | `ADMIN`, `JURU_BAYAR` | Upload & validasi massal baris Master Personel (`BARU`/`UPDATE`/`SAMA`/`ERROR`) |
+| `/api/personel/import` | POST | `ADMIN`, `JURU_BAYAR` | Batch upsert Master Personel dalam transaksi DB |
 | `/api/personel/:id` | PATCH, DELETE | `ADMIN`, `JURU_BAYAR` | Edit & nonaktifkan personel |
 | `/api/periode` | GET, POST, PATCH | `ADMIN`, `JURU_BAYAR` | Kelola periode bulanan & kunci periode |
 | `/api/master-potongan` | GET, POST, PATCH, DELETE | `ADMIN`, `JURU_BAYAR` | Kelola master jenis potongan Gaji & Tunkin |

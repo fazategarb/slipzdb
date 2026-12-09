@@ -51,6 +51,8 @@ export const KORP_HIERARCHY: readonly string[] = [
   'Ckm',
   'Cku',
   'Caj',
+  'Czi',
+  'Kav'
 ];
 
 const PANGKAT_ORDER_MAP = new Map<string, number>(
@@ -60,6 +62,28 @@ const PANGKAT_ORDER_MAP = new Map<string, number>(
 const KORP_ORDER_MAP = new Map<string, number>(
   KORP_HIERARCHY.map((k, idx) => [k.toLowerCase(), idx]),
 );
+
+const PANGKAT_CANONICAL_MAP = new Map<string, string>(
+  PANGKAT_HIERARCHY.map((p) => [p.toLowerCase(), p]),
+);
+
+const KORP_CANONICAL_MAP = new Map<string, string>(
+  KORP_HIERARCHY.map((k) => [k.toLowerCase(), k]),
+);
+
+export function findCanonicalPangkat(pangkat?: string | null): string | null {
+  if (!pangkat) return null;
+  const trimmed = pangkat.trim();
+  if (!trimmed) return null;
+  return PANGKAT_CANONICAL_MAP.get(trimmed.toLowerCase()) || null;
+}
+
+export function findCanonicalKorp(korp?: string | null): string | null {
+  if (!korp) return null;
+  const trimmed = korp.trim();
+  if (!trimmed || trimmed === '-') return null;
+  return KORP_CANONICAL_MAP.get(trimmed.toLowerCase()) || null;
+}
 
 export function getPangkatOrder(pangkat?: string | null): number {
   if (!pangkat) return 9999;
