@@ -18,6 +18,10 @@ export class CreateMasterPotonganDto {
   @IsOptional()
   deskripsi?: string;
 
+  @IsString()
+  @IsOptional()
+  grup?: string;
+
   @Type(() => Number)
   @IsInt()
   @IsOptional()

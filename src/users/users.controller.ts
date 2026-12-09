@@ -3,6 +3,7 @@ import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { CreatePersonelUserDto } from './dto/create-personel-user.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdateUsernameDto } from './dto/update-username.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -47,5 +48,11 @@ export class UsersController {
   @Patch(':id/reset-password')
   async resetPassword(@Param('id') id: string, @Body() dto: ResetPasswordDto) {
     return this.usersService.resetPassword(id, dto);
+  }
+
+  @Roles(Role.ADMIN, Role.JURU_BAYAR)
+  @Patch(':id/username')
+  async updateUsername(@Param('id') id: string, @Body() dto: UpdateUsernameDto) {
+    return this.usersService.updateUsername(id, dto);
   }
 }

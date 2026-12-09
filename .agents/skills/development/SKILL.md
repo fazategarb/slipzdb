@@ -119,11 +119,12 @@ src/
 
 | Endpoint | Method | Role | Keterangan |
 |---|---|---|---|
-| `/api/auth/login` | POST | Public | Login akun & generate JWT token (`1d` / 24 jam) |
+| `/api/auth/login` | POST | Public | Login akun (Username atau NRP) & generate JWT token (`1d` / 24 jam) |
 | `/api/auth/me` | GET | All Authenticated | Ambil profil user saat ini |
 | `/api/auth/refresh` | POST | All Authenticated | Perpanjang sesi & terbitkan JWT baru (`1d`) saat user lanjutkan sesi |
 | `/api/users` | GET, POST | `ADMIN` | Kelola akun operator |
-| `/api/users/create-for-personel` | POST | `ADMIN`, `JURU_BAYAR` | Buat akun login mandiri untuk personel |
+| `/api/users/create-for-personel` | POST | `ADMIN`, `JURU_BAYAR` | Buat akun login mandiri untuk personel (username kustom opsional) |
+| `/api/users/:id/username` | PATCH | `ADMIN`, `JURU_BAYAR` | Ubah username akun login personel |
 | `/api/personel` | GET, POST | `ADMIN`, `JURU_BAYAR` | Pencarian, paginasi, dan tambah personel |
 | `/api/personel/:id` | PATCH, DELETE | `ADMIN`, `JURU_BAYAR` | Edit & nonaktifkan personel |
 | `/api/periode` | GET, POST, PATCH | `ADMIN`, `JURU_BAYAR` | Kelola periode bulanan & kunci periode |

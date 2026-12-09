@@ -218,7 +218,7 @@ export class PenggajianGajiService {
         totalPotongan += val;
       });
 
-      const gajiBersih = Math.max(0, gajiKotorRaw - totalPotongan);
+      const gajiBersih = gajiKotorRaw - totalPotongan;
       const isValid = errors.length === 0;
 
       if (isValid) validCount++;
@@ -285,9 +285,7 @@ export class PenggajianGajiService {
 
         const gajiKotor = new Prisma.Decimal(item.gajiKotor || 0);
         const totalPotonganDec = new Prisma.Decimal(totalPotongan);
-        const gajiBersih = new Prisma.Decimal(
-          Math.max(0, Number(gajiKotor) - totalPotongan),
-        );
+        const gajiBersih = new Prisma.Decimal(Number(gajiKotor) - totalPotongan);
 
         // Upsert Penggajian Gaji
         const gajiRecord = await tx.penggajianGaji.upsert({
@@ -362,7 +360,7 @@ export class PenggajianGajiService {
 
     const gajiKotor = new Prisma.Decimal(item.gajiKotor || 0);
     const totalPotonganDec = new Prisma.Decimal(totalPotongan);
-    const gajiBersih = new Prisma.Decimal(Math.max(0, Number(gajiKotor) - totalPotongan));
+    const gajiBersih = new Prisma.Decimal(Number(gajiKotor) - totalPotongan);
 
     return this.prisma.$transaction(async (tx) => {
       const gajiRecord = await tx.penggajianGaji.upsert({

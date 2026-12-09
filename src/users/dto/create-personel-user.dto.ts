@@ -7,6 +7,10 @@ export class CreatePersonelUserDto {
 
   @IsString()
   @IsOptional()
+  username?: string; // Jika kosong, gunakan NRP personel
+
+  @IsString()
+  @IsOptional()
   @MinLength(6, { message: 'Password minimal 6 karakter' })
   password?: string; // Jika kosong, gunakan default (misal NRP personel)
 }

@@ -212,7 +212,7 @@ export class PenggajianTunkinService {
         totalPotongan += val;
       });
 
-      const tunkinBersih = Math.max(0, tunkinKotorRaw - totalPotongan);
+      const tunkinBersih = tunkinKotorRaw - totalPotongan;
       const isValid = errors.length === 0;
 
       if (isValid) validCount++;
@@ -278,9 +278,7 @@ export class PenggajianTunkinService {
 
         const tunkinKotor = new Prisma.Decimal(item.tunkinKotor || 0);
         const totalPotonganDec = new Prisma.Decimal(totalPotongan);
-        const tunkinBersih = new Prisma.Decimal(
-          Math.max(0, Number(tunkinKotor) - totalPotongan),
-        );
+        const tunkinBersih = new Prisma.Decimal(Number(tunkinKotor) - totalPotongan);
 
         const tunkinRecord = await tx.penggajianTunkin.upsert({
           where: {
@@ -351,9 +349,7 @@ export class PenggajianTunkinService {
 
     const tunkinKotor = new Prisma.Decimal(item.tunkinKotor || 0);
     const totalPotonganDec = new Prisma.Decimal(totalPotongan);
-    const tunkinBersih = new Prisma.Decimal(
-      Math.max(0, Number(tunkinKotor) - totalPotongan),
-    );
+    const tunkinBersih = new Prisma.Decimal(Number(tunkinKotor) - totalPotongan);
 
     return this.prisma.$transaction(async (tx) => {
       const tunkinRecord = await tx.penggajianTunkin.upsert({

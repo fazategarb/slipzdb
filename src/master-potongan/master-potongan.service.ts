@@ -48,6 +48,7 @@ export class MasterPotonganService {
         kode: kodeUpper,
         kategori: dto.kategori,
         deskripsi: dto.deskripsi?.trim() || null,
+        grup: dto.grup?.trim() || null,
         urutan: dto.urutan ?? 0,
       },
     });
@@ -74,6 +75,7 @@ export class MasterPotonganService {
         ...(dto.kode && { kode: dto.kode }),
         ...(dto.kategori && { kategori: dto.kategori }),
         ...(dto.deskripsi !== undefined && { deskripsi: dto.deskripsi?.trim() || null }),
+        ...(dto.grup !== undefined && { grup: dto.grup?.trim() || null }),
         ...(dto.urutan !== undefined && { urutan: dto.urutan }),
         ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       },

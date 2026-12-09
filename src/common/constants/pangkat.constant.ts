@@ -6,6 +6,7 @@
 export const PANGKAT_HIERARCHY: readonly string[] = [
   'Kolonel',
   'Letkol',
+  'Mayor',
   'Kapten',
   'Lettu',
   'Letda',

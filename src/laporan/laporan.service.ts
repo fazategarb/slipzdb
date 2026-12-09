@@ -30,13 +30,59 @@ export class LaporanService {
     }
 
     if (angka === 0) return 'Nol Rupiah';
-    return (sebut(angka).replace(/\s+/g, ' ').trim()) + ' Rupiah';
+    const prefix = nilai < 0 ? 'Minus ' : '';
+    return prefix + (sebut(angka).replace(/\s+/g, ' ').trim()) + ' Rupiah';
+  }
+
+  private mergeMasterPotongan(
+    masterList: Array<{ id: string; nama: string; kode: string; grup: string | null }>,
+    recordedList: Array<{
+      id: string;
+      masterPotonganId: string;
+      nominal: any;
+      masterPotongan: { nama: string; kode: string; grup: string | null };
+    }>,
+  ) {
+    const recordedMap = new Map(recordedList.map((r) => [r.masterPotonganId, r]));
+    const masterIds = new Set(masterList.map((m) => m.id));
+
+    const merged = masterList.map((mp) => {
+      const rec = recordedMap.get(mp.id);
+      return {
+        id: rec?.id || mp.id,
+        masterPotonganId: mp.id,
+        nama: mp.nama,
+        kode: mp.kode,
+        grup: mp.grup || null,
+        nominal: rec ? Number(rec.nominal) : 0,
+      };
+    });
+
+    // Sertakan potongan historis yang sudah nonaktif jika nominalnya bukan 0
+    recordedList.forEach((rec) => {
+      if (!masterIds.has(rec.masterPotonganId) && Number(rec.nominal) !== 0) {
+        merged.push({
+          id: rec.id,
+          masterPotonganId: rec.masterPotonganId,
+          nama: rec.masterPotongan.nama,
+          kode: rec.masterPotongan.kode,
+          grup: rec.masterPotongan.grup || null,
+          nominal: Number(rec.nominal),
+        });
+      }
+    });
+
+    return merged;
   }
 
   async getSlipGaji(periodeId: string, personelId?: string) {
-    const [setting, periode] = await Promise.all([
+    const [setting, periode, masterPotonganGaji] = await Promise.all([
       this.prisma.instansiSetting.findUnique({ where: { id: 'default' } }),
       this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
+      this.prisma.masterPotongan.findMany({
+        where: { kategori: 'GAJI', isActive: true },
+        orderBy: { urutan: 'asc' },
+      }),
     ]);
 
     if (!periode) {
@@ -64,7 +110,9 @@ export class LaporanService {
     penggajianList.sort((a, b) => comparePersonelByHierarchy(a.personel, b.personel));
 
     const slips = penggajianList.map((item) => {
-      const gajiBersihNum = Number(item.gajiBersih);
+      const gajiKotorNum = Number(item.gajiKotor);
+      const totalPotonganNum = Number(item.totalPotongan);
+      const gajiBersihNum = gajiKotorNum - totalPotonganNum;
       return {
         id: item.id,
         periode: {
@@ -81,15 +129,9 @@ export class LaporanService {
           jabatan: item.personel.jabatan || '-',
           noRekening: item.personel.noRekening || '-',
         },
-        gajiKotor: Number(item.gajiKotor),
-        potongan: item.potongan.map((p) => ({
-          id: p.id,
-          masterPotonganId: p.masterPotonganId,
-          nama: p.masterPotongan.nama,
-          kode: p.masterPotongan.kode,
-          nominal: Number(p.nominal),
-        })),
-        totalPotongan: Number(item.totalPotongan),
+        gajiKotor: gajiKotorNum,
+        potongan: this.mergeMasterPotongan(masterPotonganGaji, item.potongan),
+        totalPotongan: totalPotonganNum,
         gajiBersih: gajiBersihNum,
         terbilang: this.terbilang(gajiBersihNum),
         instansi: setting,
@@ -100,9 +142,13 @@ export class LaporanService {
   }
 
   async getSlipTunkin(periodeId: string, personelId?: string) {
-    const [setting, periode] = await Promise.all([
+    const [setting, periode, masterPotonganTunkin] = await Promise.all([
       this.prisma.instansiSetting.findUnique({ where: { id: 'default' } }),
       this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
+      this.prisma.masterPotongan.findMany({
+        where: { kategori: 'TUNKIN', isActive: true },
+        orderBy: { urutan: 'asc' },
+      }),
     ]);
 
     if (!periode) {
@@ -130,7 +176,9 @@ export class LaporanService {
     penggajianList.sort((a, b) => comparePersonelByHierarchy(a.personel, b.personel));
 
     const slips = penggajianList.map((item) => {
-      const tunkinBersihNum = Number(item.tunkinBersih);
+      const tunkinKotorNum = Number(item.tunkinKotor);
+      const totalPotonganNum = Number(item.totalPotongan);
+      const tunkinBersihNum = tunkinKotorNum - totalPotonganNum;
       return {
         id: item.id,
         periode: {
@@ -147,15 +195,9 @@ export class LaporanService {
           jabatan: item.personel.jabatan || '-',
           noRekening: item.personel.noRekening || '-',
         },
-        tunkinKotor: Number(item.tunkinKotor),
-        potongan: item.potongan.map((p) => ({
-          id: p.id,
-          masterPotonganId: p.masterPotonganId,
-          nama: p.masterPotongan.nama,
-          kode: p.masterPotongan.kode,
-          nominal: Number(p.nominal),
-        })),
-        totalPotongan: Number(item.totalPotongan),
+        tunkinKotor: tunkinKotorNum,
+        potongan: this.mergeMasterPotongan(masterPotonganTunkin, item.potongan),
+        totalPotongan: totalPotonganNum,
         tunkinBersih: tunkinBersihNum,
         terbilang: this.terbilang(tunkinBersihNum),
         instansi: setting,
@@ -301,9 +343,17 @@ export class LaporanService {
   }
 
   async getSlipGabungan(periodeId: string, personelId?: string) {
-    const [setting, periode] = await Promise.all([
+    const [setting, periode, masterPotonganGaji, masterPotonganTunkin] = await Promise.all([
       this.prisma.instansiSetting.findUnique({ where: { id: 'default' } }),
       this.prisma.periodePenggajian.findUnique({ where: { id: periodeId } }),
+      this.prisma.masterPotongan.findMany({
+        where: { kategori: 'GAJI', isActive: true },
+        orderBy: { urutan: 'asc' },
+      }),
+      this.prisma.masterPotongan.findMany({
+        where: { kategori: 'TUNKIN', isActive: true },
+        orderBy: { urutan: 'asc' },
+      }),
     ]);
 
     if (!periode) {
@@ -360,11 +410,11 @@ export class LaporanService {
 
         const gajiKotor = g ? Number(g.gajiKotor) : 0;
         const totalPotonganGaji = g ? Number(g.totalPotongan) : 0;
-        const gajiBersih = g ? Number(g.gajiBersih) : 0;
+        const gajiBersih = gajiKotor - totalPotonganGaji;
 
         const tunkinKotor = t ? Number(t.tunkinKotor) : 0;
         const totalPotonganTunkin = t ? Number(t.totalPotongan) : 0;
-        const tunkinBersih = t ? Number(t.tunkinBersih) : 0;
+        const tunkinBersih = tunkinKotor - totalPotonganTunkin;
 
         const grandTotalKotor = gajiKotor + tunkinKotor;
         const grandTotalPotongan = totalPotonganGaji + totalPotonganTunkin;
@@ -388,29 +438,13 @@ export class LaporanService {
           },
           gaji: {
             gajiKotor,
-            potongan: g
-              ? g.potongan.map((pot) => ({
-                  id: pot.id,
-                  masterPotonganId: pot.masterPotonganId,
-                  nama: pot.masterPotongan.nama,
-                  kode: pot.masterPotongan.kode,
-                  nominal: Number(pot.nominal),
-                }))
-              : [],
+            potongan: this.mergeMasterPotongan(masterPotonganGaji, g ? g.potongan : []),
             totalPotongan: totalPotonganGaji,
             gajiBersih,
           },
           tunkin: {
             tunkinKotor,
-            potongan: t
-              ? t.potongan.map((pot) => ({
-                  id: pot.id,
-                  masterPotonganId: pot.masterPotonganId,
-                  nama: pot.masterPotongan.nama,
-                  kode: pot.masterPotongan.kode,
-                  nominal: Number(pot.nominal),
-                }))
-              : [],
+            potongan: this.mergeMasterPotongan(masterPotonganTunkin, t ? t.potongan : []),
             totalPotongan: totalPotonganTunkin,
             tunkinBersih,
           },

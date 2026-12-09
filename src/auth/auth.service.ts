@@ -12,12 +12,25 @@ export class AuthService {
   ) {}
 
   async login(loginDto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { username: loginDto.username },
+    const identifier = loginDto.username.trim();
+    let user = await this.prisma.user.findUnique({
+      where: { username: identifier },
       include: {
         personel: true,
       },
     });
+
+    // Fallback: izinkan login memakai NRP personel meski username telah dikustomisasi
+    if (!user) {
+      user = await this.prisma.user.findFirst({
+        where: {
+          personel: { nrp: identifier },
+        },
+        include: {
+          personel: true,
+        },
+      });
+    }
 
     if (!user) {
       throw new UnauthorizedException('Username / NRP atau password tidak valid');

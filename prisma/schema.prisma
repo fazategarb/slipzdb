@@ -83,6 +83,7 @@ model MasterPotongan {
   kode      String           @unique // Contoh: "KOP", "BRI", "TWP"
   kategori  KategoriPotongan // GAJI atau TUNKIN
   deskripsi String?
+  grup      String?          // Sub-kelompok tampilan slip (mis. "MILITER DAN PNS", "PERSIT")
   urutan    Int              @default(0)
   isActive  Boolean          @default(true)
   createdAt DateTime         @default(now())
@@ -168,6 +169,7 @@ model InstansiSetting {
   alamat           String?  @default("Jl. Protokol No. 1")
   telepon          String?
   logoUrl          String?
+  ttdUrl           String?
   kotaTtd          String   @default("Jakarta")
   namaBendahara    String   @default("NAMA BENDAHARA, S.E.")
   pangkatBendahara String   @default("KAPTEN")

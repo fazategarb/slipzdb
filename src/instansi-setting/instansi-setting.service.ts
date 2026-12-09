@@ -15,15 +15,15 @@ export class InstansiSettingService {
       setting = await this.prisma.instansiSetting.create({
         data: {
           id: 'default',
-          namaSatuan: 'SATUAN KERJA KEDINASAN',
-          namaInstansi: 'MARKAS BESAR DINAS KEUANGAN',
+          namaSatuan: 'INFORMASI DAN PENGOLAHAN DATA',
+          namaInstansi: 'JURU BAYAR',
           alamat: 'Jl. Protokol Kedinasan No. 1, Jakarta Pusat',
           telepon: '(021) 12345678',
-          kotaTtd: 'Jakarta',
+          kotaTtd: 'Semarang',
           namaBendahara: 'JURU BAYAR, S.E.',
-          pangkatBendahara: 'KAPTEN',
+          pangkatBendahara: 'Serma',
           nrpBendahara: '1234567890',
-          jabatanBendahara: 'Pekas / Juru Bayar',
+          jabatanBendahara: 'Juru Bayar',
         },
       });
     }

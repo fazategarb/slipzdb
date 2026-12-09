@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { CreatePersonelUserDto } from './dto/create-personel-user.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdateUsernameDto } from './dto/update-username.dto';
 import { Role } from '../generated/prisma/client';
 import * as bcrypt from 'bcrypt';
 
@@ -110,8 +111,8 @@ export class UsersService {
       throw new BadRequestException(`Personel ${personel.nama} sudah memiliki akun (Username: ${existingUser.username})`);
     }
 
-    // Default username menggunakan NRP personel
-    const username = personel.nrp;
+    // Gunakan username kustom jika diisi, jika tidak default ke NRP personel
+    const username = dto.username?.trim() || personel.nrp;
     const existingUsername = await this.prisma.user.findUnique({
       where: { username },
     });
@@ -176,5 +177,31 @@ export class UsersService {
     });
 
     return { message: 'Password pengguna berhasil direset' };
+  }
+
+  async updateUsername(id: string, dto: UpdateUsernameDto) {
+    const newUsername = dto.username.trim();
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Pengguna tidak ditemukan');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { username: newUsername },
+    });
+    if (existing && existing.id !== id) {
+      throw new BadRequestException(`Username "${newUsername}" sudah digunakan oleh akun lain`);
+    }
+
+    return this.prisma.user.update({
+      where: { id },
+      data: { username: newUsername },
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        isActive: true,
+      },
+    });
   }
 }

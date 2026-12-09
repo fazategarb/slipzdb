@@ -23,6 +23,10 @@ export class UpdateInstansiSettingDto {
 
   @IsString()
   @IsOptional()
+  ttdUrl?: string;
+
+  @IsString()
+  @IsOptional()
   kotaTtd?: string;
 
   @IsString()
